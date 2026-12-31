@@ -1,0 +1,274 @@
+#!/bin/bash
+# Immich on a Mac with Apple silicon, without Docker and without a virtual machine. Unofficial. See README.md.
+set -euo pipefail
+
+repo="$(cd "$(dirname "$0")/.." && pwd -P)"
+parts="postgres valkey ml server"
+formulas="postgresql@19 pgvector valkey vips node pigz uv crane rust"
+models="clip/ViT-B-16-SigLIP2__webli facial-recognition/buffalo_l ocr/PP-OCRv5_mobile"
+
+usage() {
+  cat <<TEXT
+usage: immich-on-mac <command> [options]
+
+  install     install Immich and start it
+                --dir FOLDER     where everything goes (default: ~/immich-on-mac-data)
+                --photos FOLDER  a folder with photos that Immich may read, never change. Can be given more than once
+                --port N         port of the web page (default: 2283; the next three are used too)
+                --lan            let other devices reach it (default: only this Mac)
+                --boot           start with the Mac, before anybody logs in (asks for the admin password)
+                --user NAME      with --boot: the account that runs it (default: you)
+  update      go to the Immich version of this repository ($(cat "$repo/IMMICH_VERSION")). Keeps a copy of the database first
+  status      show what runs
+  stop, start
+  uninstall   remove the programs. Uploaded photos and the database stay, unless you add --delete-data
+
+All commands but install need --dir too, if you did not take the default.
+TEXT
+}
+
+say() { printf '\033[1m%s\033[0m\n' "$*"; }
+die() {
+  printf 'immich-on-mac: %s\n' "$*" >&2
+  exit 1
+}
+
+command="${1:-}"
+[ $# -gt 0 ] && shift
+root="$HOME/immich-on-mac-data" photos="" port=2283 host=127.0.0.1 boot="" account="$(id -un)" delete_data=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+  --dir) root="$2" && shift ;;
+  --photos) photos="$photos$(cd "$2" && pwd -P)"$'\n' && shift ;;
+  --port) port="$2" && shift ;;
+  --lan) host=0.0.0.0 ;;
+  --boot) boot=1 ;;
+  --user) account="$2" && shift ;;
+  --delete-data) delete_data=1 ;;
+  *) die "unknown option $1" ;;
+  esac
+  shift
+done
+root="$(cd "$(dirname "$root")" && pwd -P)/$(basename "$root")"
+[ -f "$root/boot" ] && boot=1 && account="$(cat "$root/boot")"
+
+# With --boot the services belong to macOS, else to the desktop session of the user. The name has the port, so that two can run.
+if [ -n "$boot" ]; then
+  domain=system plists=/Library/LaunchDaemons admin=sudo
+else
+  domain="gui/$(id -u)" plists="$HOME/Library/LaunchAgents" admin=""
+fi
+as_account() { if [ -n "$boot" ] && [ "$account" != "$(id -un)" ]; then sudo -u "$account" "$@"; else "$@"; fi; }
+setting() { as_account sed -n "s/^$1=//p" "$root/config.env"; }
+label() { echo "immich-on-mac.$(cat "$root/port").$1"; }
+loaded() { $admin launchctl print "$domain/$(label "$1")" >/dev/null 2>&1; }
+
+stop() {
+  local part
+  for part in server ml valkey postgres; do
+    loaded "$part" || continue
+    $admin launchctl bootout "$domain/$(label "$part")" 2>/dev/null || true
+    while loaded "$part"; do sleep 0.3; done
+  done
+}
+
+start() {
+  local part file
+  [ -n "$boot" ] || mkdir -p "$plists"
+  for part in $parts; do
+    loaded "$part" && continue
+    file="$plists/$(label "$part").plist"
+    {
+      echo '<?xml version="1.0" encoding="UTF-8"?>'
+      echo '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">'
+      echo "<plist version=\"1.0\"><dict><key>Label</key><string>$(label "$part")</string>"
+      echo "<key>ProgramArguments</key><array><string>$root/lib/service.sh</string><string>$part</string></array>"
+      if [ -n "$boot" ]; then echo "<key>UserName</key><string>$account</string>"; fi
+      echo "<key>StandardOutPath</key><string>$root/data/logs/$part.log</string>"
+      echo "<key>StandardErrorPath</key><string>$root/data/logs/$part.log</string>"
+      echo '<key>RunAtLoad</key><true/><key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>5</integer>'
+      echo '<key>ExitTimeOut</key><integer>60</integer><key>ProcessType</key><string>Interactive</string></dict></plist>'
+    } | $admin tee "$file" >/dev/null
+    $admin launchctl bootstrap "$domain" "$file"
+  done
+  local i
+  for i in $(seq 1 120); do
+    curl -sf -m 2 "http://127.0.0.1:$(cat "$root/port")/api/server/ping" >/dev/null && return
+    sleep 1
+  done
+  die "Immich does not answer after $i seconds. Look in $root/data/logs"
+}
+
+# Puts one Immich version together in versions/<version>. Nothing that runs is touched.
+build() {
+  local version="$1"
+  local done_folder="$root/versions/$version" new="$root/versions/$version.new"
+  local source="$new/source" native lock url sum
+  [ -d "$done_folder" ] && return
+  rm -rf "${new:?}"
+  mkdir -p "$new/ffmpeg" "$root/cache"
+
+  say "Immich $version: the server, from the official image"
+  mkdir "$new/image"
+  crane export --platform linux/arm64 "ghcr.io/immich-app/immich-server:v$version" - | tar -xf - -C "$new/image" usr/src/app/server build
+  mv "$new/image/usr/src/app/server" "$new/image/build" "$new/"
+
+  say "The parts that Immich has only for Linux"
+  git -c advice.detachedHead=false clone -q --depth 1 --branch "v$version" --filter=blob:none --sparse \
+    https://github.com/immich-app/immich.git "$source"
+  git -C "$source" sparse-checkout set native machine-learning
+  native="$root/cache/native-core-$(git -C "$source" rev-parse HEAD:native).node"
+  if [ ! -f "$native" ]; then
+    say "  building the image library, this takes some minutes"
+    (cd "$source/native" && PKG_CONFIG_PATH="$HOMEBREW_PREFIX/lib/pkgconfig" LIBRARY_PATH="$HOMEBREW_PREFIX/lib" \
+      nice cargo build -q -p native_core_node --release --locked 2>"$new/cargo.log") || die "the build failed, see $new/cargo.log"
+    cp "$source/native/target/release/libnative_core_node.dylib" "$native"
+  fi
+  cp "$native" "$new/server/node_modules/@immich/native-core/dist/native-core.darwin-arm64.node"
+
+  # the same ffmpeg as in the image, with the checksum that Immich has in its own lock file
+  lock="$(awk '/^\[tools\."github:jellyfin\/jellyfin-ffmpeg"\."platforms\.macos-arm64"\]/{on=1; next} /^\[/{on=0} on' "$source/mise.lock")"
+  url="$(sed -n 's/^url = "\(.*\)"/\1/p' <<<"$lock")"
+  sum="$(sed -n 's/^checksum = "sha256:\(.*\)"/\1/p' <<<"$lock")"
+  curl -fsSL -o "$new/ffmpeg.tar.xz" "$url"
+  echo "$sum  $new/ffmpeg.tar.xz" | shasum -a 256 -c - >/dev/null || die "ffmpeg does not have the right checksum"
+  tar -xJf "$new/ffmpeg.tar.xz" -C "$new/ffmpeg"
+
+  say "The machine learning"
+  mkdir "$new/ml"
+  cp -R "$source/machine-learning/"{immich_ml,pyproject.toml,uv.lock,README.md} "$new/ml/"
+  node "$repo/lib/patch.mjs" "$new"
+  rm -rf "${source:?}" "${new:?}/image" "${new:?}/ffmpeg.tar.xz"
+  mv "$new" "$done_folder" # Python keeps full paths, so it is made in the last place
+  if ! (
+    cd "$done_folder/ml"
+    UV_PYTHON_INSTALL_DIR="$done_folder/python" UV_PYTHON_PREFERENCE=only-managed \
+      uv sync -q --frozen --extra cpu --no-dev --no-install-project --python 3.13 &&
+      PYTHONPATH=. MACHINE_LEARNING_CACHE_FOLDER="$root/cache/models" .venv/bin/python "$repo/lib/models.py" $models 2>"$root/cache/models.log" &&
+      cd ../server && node "$repo/lib/check.mjs"
+  ); then
+    mv "$done_folder" "$new"
+    die "Immich $version could not be put together, see above and $root/cache/models.log. What runs now is not changed"
+  fi
+}
+
+install_all() {
+  local pg="$HOMEBREW_PREFIX/opt/postgresql@19/bin" version password cache_password p
+  version="$(cat "$repo/IMMICH_VERSION")"
+  [ -e "$root/config.env" ] && die "$root is in use already. To go to a new version: immich-on-mac update"
+  for p in "$port" $((port + 1)) $((port + 2)) $((port + 3)); do
+    if nc -z 127.0.0.1 "$p" 2>/dev/null; then die "port $p is in use. Take another one with --port"; fi
+  done
+  id "$account" >/dev/null 2>&1 || die "there is no account $account"
+  mkdir -p "$root/lib" "$root/versions" "$root/data/"{tmp,valkey,media,logs}
+  build "$version"
+  cp "$repo/lib/service.sh" "$root/lib/"
+  ln -sfn "versions/$version" "$root/current"
+
+  say "The database"
+  password="$(openssl rand -hex 24)"
+  cache_password="$(openssl rand -hex 24)"
+  (
+    umask 077
+    cat >"$root/config.env" <<CONFIG
+# Settings of Immich on this Mac. After a change: immich-on-mac stop, then immich-on-mac start
+# The folders with photos that Immich may read, one in each line
+PHOTO_FOLDERS="${photos%$'\n'}"
+# 127.0.0.1: only this Mac. 0.0.0.0: other devices too
+IMMICH_HOST=$host
+IMMICH_PORT=$port
+DB_PORT=$((port + 1))
+REDIS_PORT=$((port + 2))
+ML_PORT=$((port + 3))
+DB_USERNAME=immich
+DB_DATABASE_NAME=immich
+DB_PASSWORD=$password
+REDIS_PASSWORD=$cache_password
+CONFIG
+    printf 'bind 127.0.0.1\nport %s\ndir "%s"\nrequirepass %s\nsave 60 1\n' \
+      "$((port + 2))" "$root/data/valkey" "$cache_password" >"$root/data/valkey.conf"
+    printf '%s' "$password" >"$root/data/tmp/password"
+  )
+  echo "$port" >"$root/port"
+  LC_ALL=en_US.UTF-8 "$pg/initdb" -D "$root/data/postgres" -U immich --pwfile="$root/data/tmp/password" --auth=scram-sha-256 \
+    --encoding=UTF8 --locale=en_US.UTF-8 --locale-provider=icu --icu-locale=en-US --data-checksums >/dev/null
+  rm "$root/data/tmp/password"
+  echo 'CREATE DATABASE immich;' | LC_ALL=en_US.UTF-8 "$pg/postgres" --single -D "$root/data/postgres" postgres >/dev/null
+  mv "$root/cache/models" "$root/data/models"
+  chmod 700 "$root/data"
+  if [ -n "$boot" ]; then
+    echo "$account" >"$root/boot"
+    sudo chown -R "$account" "$root/data" "$root/config.env"
+  fi
+
+  say "Start"
+  start
+  say "Immich runs: http://127.0.0.1:$port"
+  echo "Open it now and make the first account: until then, anybody who can open the page can do it."
+}
+
+update() {
+  local version old dump
+  version="$(cat "$repo/IMMICH_VERSION")"
+  old="$(basename "$(readlink "$root/current")")"
+  [ "$version" = "$old" ] && die "Immich $version runs already. Get the newest immich-on-mac first (git pull)"
+  build "$version"
+  dump="$root/data/media/backups/before-$version.sql.gz"
+  say "A copy of the database: $dump"
+  # shellcheck disable=SC2016
+  as_account env PGPASSWORD="$(setting DB_PASSWORD)" /bin/bash -c \
+    'set -eo pipefail; mkdir -p "$(dirname "$3")"
+     "$1/opt/postgresql@19/bin/pg_dump" -h 127.0.0.1 -p "$2" -U immich --clean --if-exists immich | "$1/bin/pigz" >"$3"' \
+    - "$HOMEBREW_PREFIX" "$(setting DB_PORT)" "$dump"
+  stop
+  if [ -d "$root/cache/models" ]; then as_account cp -R "$root/cache/models/" "$root/data/models/" && rm -rf "${root:?}/cache/models"; fi
+  cp "$repo/lib/service.sh" "$root/lib/"
+  ln -sfn "versions/$version" "$root/current"
+  start
+  say "Immich $version runs. The old version $old is still in $root/versions"
+}
+
+status() {
+  local part state
+  for part in $parts; do
+    state="$($admin launchctl print "$domain/$(label "$part")" 2>/dev/null | awk '/^\tstate = /{print $3}')" || true
+    printf '%-9s %s\n' "$part" "${state:-not loaded}"
+  done
+  printf 'version   %s\naddress   http://127.0.0.1:%s\n' "$(basename "$(readlink "$root/current")")" "$(cat "$root/port")"
+}
+
+uninstall() {
+  local part
+  stop
+  for part in $parts; do $admin rm -f "$plists/$(label "$part").plist"; done
+  $admin rm -rf "${root:?}/versions" "${root:?}/cache" "${root:?}/current" "${root:?}/lib"
+  if [ -n "$delete_data" ]; then
+    $admin rm -rf "${root:?}/data" "${root:?}/config.env" "${root:?}/port" "${root:?}/boot"
+    rmdir "$root" 2>/dev/null || true
+    say "The programs, the database and the uploaded photos are deleted. The folders of --photos are not touched"
+  else
+    say "The programs are gone. Uploaded photos and the database are still in $root/data"
+  fi
+  echo "These Homebrew packages stay: $formulas"
+}
+
+case "$command" in
+install | update | uninstall | status | start | stop) ;;
+*) usage && exit 2 ;;
+esac
+[ "$(uname -sm)" = "Darwin arm64" ] || die "this needs a Mac with Apple silicon"
+[ "$(id -u)" != 0 ] || die "do not run this with sudo. It asks for the password when it needs it"
+[ -x /opt/homebrew/bin/brew ] || die "this needs Homebrew: https://brew.sh"
+export HOMEBREW_PREFIX=/opt/homebrew
+export PATH="$HOMEBREW_PREFIX/bin:$PATH"
+[ "$command" = install ] || [ -f "$root/port" ] || die "no Immich in $root. Give its folder with --dir"
+if [ "$command" = install ] || [ "$command" = update ]; then
+  missing=""
+  for formula in $formulas; do [ -d "$HOMEBREW_PREFIX/opt/$formula" ] || missing="$missing $formula"; done
+  if [ -n "$missing" ]; then
+    say "Homebrew:$missing"
+    # shellcheck disable=SC2086
+    HOMEBREW_NO_INSTALL_UPGRADE=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 brew install -q $missing
+  fi
+fi
+if [ "$command" = install ]; then install_all; else "$command"; fi
