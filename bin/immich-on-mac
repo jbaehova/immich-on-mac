@@ -18,19 +18,11 @@ formulas="postgresql@19 pgvector valkey vips pigz uv crane rust"
 models="clip/ViT-B-16-SigLIP2__webli facial-recognition/buffalo_l ocr/PP-OCRv5_mobile"
 state="${XDG_CONFIG_HOME:-$HOME/.config}/immich-on-mac"
 
-# Korean when the Mac has Korean anywhere in its languages. IMMICH_ON_MAC_LANG=en or ko decides instead.
-lang="${IMMICH_ON_MAC_LANG:-}"
-if [ -z "$lang" ]; then
-  case " $(defaults read -g AppleLanguages 2>/dev/null | tr -d ' ",' | tr '\n' ' ') " in
-  *" ko"*) lang=ko ;;
-  *) lang=en ;;
-  esac
-fi
-[ -f "$repo/lib/lang/$lang.sh" ] || lang=en
-# shellcheck source=lib/lang/en.sh
-. "$repo/lib/lang/$lang.sh"
+# Everything this program says is in one file, so that the wording can be read and changed in one place.
+# shellcheck source=lib/text.sh
+. "$repo/lib/text.sh"
 
-# t <key> [values...]: one text in the language of the user
+# t <key> [values...]: one text, with the values put in
 t() {
   local name="m_${1//-/_}" text
   text="${!name-}"

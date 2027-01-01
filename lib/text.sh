@@ -1,4 +1,4 @@
-# English texts. Must define the same variable names as ko.sh (test/lang.sh checks it).
+# Everything immich-on-mac says. test/text.sh checks that every name the code asks for is here.
 # These are printf formats, so a literal percent sign is written %%.
 
 m_usage='usage: immich-on-mac <command>
@@ -84,7 +84,6 @@ m_step_native='  building the image library, this takes some minutes'
 m_step_ml='The machine learning'
 m_step_db='The database'
 m_step_start='Start'
-m_patched='Changed for macOS'
 m_build_failed='Immich %s could not be put together, see above and %s. What runs now is not changed'
 m_build_tool_gone='Immich does not name a %s for macOS any more'
 m_build_checksum='%s does not have the right checksum'

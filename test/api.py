@@ -5,12 +5,16 @@ usage: api.py <address> <folder of photos that Immich only reads>
 
 It makes the first account if there is none, adds that folder as an external library, scans it, uploads a photo,
 searches, and deletes what it uploaded. Every step prints a line; the first failure stops it with exit code 1.
+
+The file names in test/photos are on purpose: macOS stores accented and Hangul letters in a split-apart form, and
+putting them back together is one of the few things this project changes in Immich.
 """
 
 import json
 import os
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 import uuid
@@ -114,6 +118,17 @@ for key, value in want.items():
         fail(f"{key} is not locked, so the web page could change it behind config.env")
 ok("locked, with the names " + ", ".join(fields[k]["envName"] for k in want))
 
+# macOS writes "é" either as one letter or as "e" plus an accent, and Immich only finds the second kind after
+# lib/patch.mjs puts it back together. A name in the split-apart form cannot be committed to git on a Mac without
+# leaving the working tree dirty, so it is made here and removed at the end.
+SPLIT_APART = os.path.join(PHOTOS, "fam\u00edlia", "cafe\u0301.png")
+COMPOSED = "caf\u00e9"
+step("a file name in the split-apart form")
+with open(os.path.join(PHOTOS, "sunset.png"), "rb") as source:
+    with open(SPLIT_APART, "wb") as target:
+        target.write(source.read())
+ok(os.path.basename(SPLIT_APART).encode("unicode_escape").decode())
+
 step("an external library of " + PHOTOS)
 library = call("POST", "/libraries", {"ownerId": me["id"], "name": "test", "importPaths": [PHOTOS]})
 call("POST", f"/libraries/{library['id']}/scan")
@@ -129,28 +144,44 @@ found = {}
 for _ in range(90):
     time.sleep(2)
     found = mine()
-    if len(found) >= 3:
+    if len(found) >= 4:
         break
 else:
-    fail(f"the scan found {len(found)} photos of {PHOTOS}, expected 3: {sorted(found)}")
+    fail(f"the scan found {len(found)} photos of {PHOTOS}, expected 4: {sorted(found)}")
 ok(", ".join(sorted(found)))
 
-step("the photo in the subfolder with a Korean name")
-deep = [item for item in found.values() if "/가족사진/" in item["originalPath"]]
-if len(deep) != 2:
-    fail(f"found {len(deep)} photos in the subfolder, expected 2")
-if any(item["originalFileName"] != os.path.basename(item["originalPath"]) for item in deep):
-    fail("a file name does not match its path, so NFC normalisation went wrong")
+step("the photos in the subfolder, whose name is not plain ASCII")
+deep = [item for item in found.values() if "/família/" in item["originalPath"]]
+if len(deep) != 3:
+    fail(f"found {len(deep)} photos in the subfolder, expected 3")
+for item in deep:
+    if item["originalFileName"] != unicodedata.normalize("NFC", os.path.basename(item["originalPath"])):
+        fail(f"{item['originalFileName']!r} is not the put-together form of {os.path.basename(item['originalPath'])!r}")
 ok()
 
+step("the split-apart name was put back together")
+if not any(item["originalFileName"] == COMPOSED + ".png" for item in found.values()):
+    fail(
+        "the file made as "
+        + os.path.basename(SPLIT_APART).encode("unicode_escape").decode()
+        + f" is in Immich as {sorted(found)}, not as {COMPOSED}.png: the fix in lib/patch.mjs is not working"
+    )
+ok()
+
+step("search for it in the put-together form")
+hits = call("POST", "/search/metadata", {"originalFileName": COMPOSED, "size": 1000})["assets"]["items"]
+if not any(COMPOSED in item["originalFileName"] for item in hits):
+    fail("a name that macOS split apart cannot be searched for")
+ok(f"{len(hits)} hit(s)")
+
 step("search by name")
-hits = call("POST", "/search/metadata", {"originalFileName": "바다", "size": 1000})["assets"]["items"]
-if not any("바다" in item["originalFileName"] for item in hits):
-    fail("a Korean file name cannot be searched")
+hits = call("POST", "/search/metadata", {"originalFileName": "bahía", "size": 1000})["assets"]["items"]
+if not any("bahía" in item["originalFileName"] for item in hits):
+    fail("a file name with accents cannot be searched")
 ok(f"{len(hits)} hit(s)")
 
 step("upload a photo")
-sent = upload(os.path.join(PHOTOS, "노을.png"))
+sent = upload(os.path.join(PHOTOS, "sunset.png"))
 if sent.get("status") not in ("created", "duplicate"):
     fail(f"upload answered {sent}")
 asset = call("GET", f"/assets/{sent['id']}")
@@ -189,6 +220,7 @@ else:
 ok()
 
 step("the photos that are only read are untouched")
+os.remove(SPLIT_APART)
 on_disk = sorted(
     os.path.relpath(os.path.join(where, name), PHOTOS)
     for where, _, names in os.walk(PHOTOS)

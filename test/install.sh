@@ -12,7 +12,6 @@ dir="${1:?usage: test/install.sh <folder> [port]}"
 port="${2:-2283}"
 immich="$repo/bin/immich-on-mac"
 photos="$repo/test/photos"
-export IMMICH_ON_MAC_LANG=en
 
 step() { printf '\n=== %s\n' "$*"; }
 fail() {
@@ -23,7 +22,14 @@ fail() {
 }
 
 [ -e "$dir" ] && fail "$dir is there already"
-trap 'printf "\n=== cleaning up\n"; "$immich" uninstall --delete-data --dir "$dir" >/dev/null 2>&1 || true' EXIT
+# test/api.py makes one file with a split-apart name under test/photos and removes it again; this is the safety net,
+# so that a failed run does not leave the repository dirty. No file that belongs here starts with "cafe".
+clean_up() {
+  printf '\n=== cleaning up\n'
+  "$immich" uninstall --delete-data --dir "$dir" >/dev/null 2>&1 || true
+  rm -f "$photos"/*/cafe*.png
+}
+trap clean_up EXIT
 
 step "install into $dir on port $port"
 "$immich" install --dir "$dir" --photos "$photos" --port "$port" --yes
@@ -93,6 +99,7 @@ curl -sf -m 10 "http://127.0.0.1:$port/api/server/ping" >/dev/null || fail "no a
 
 step "uninstall"
 trap - EXIT
+rm -f "$photos"/*/cafe*.png
 "$immich" uninstall --delete-data --dir "$dir"
 [ -e "$dir" ] && fail "$dir is still there after uninstall --delete-data"
 for part in postgres valkey ml server; do
