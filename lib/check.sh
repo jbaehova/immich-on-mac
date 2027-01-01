@@ -92,7 +92,9 @@ check_space() {
   local folder
   c_head c_space
   for folder in "$root" $(sed '/^$/d' "$root/upload-folder" 2>/dev/null); do
-    if disk_low "$folder"; then
+    if [ ! -d "$folder" ]; then
+      c_warn "$folder  $(t c_photos_bad)"
+    elif disk_low "$folder"; then
       c_warn "$folder  $(t c_space_line "$(disk_free "$folder")" "$(disk_total "$folder")")  $(t c_space_low)"
     else
       c_ok "$folder  $(t c_space_line "$(disk_free "$folder")" "$(disk_total "$folder")")"
@@ -105,7 +107,9 @@ check_version() {
   c_head c_version
   here="$(basename "$(readlink "$root/current" 2>/dev/null || echo none)")"
   want="$(cat "$repo/IMMICH_VERSION")"
-  if [ "$here" = "$want" ]; then
+  if [ "$here" = none ]; then
+    c_warn "$(t not_installed)"
+  elif [ "$here" = "$want" ]; then
     c_ok "$(t c_version_same "$here")"
   else
     c_warn "$(t c_version_new "$here" "$want")"
