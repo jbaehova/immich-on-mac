@@ -97,9 +97,9 @@ After a `set`, Immich stops and starts again on its own.
 
 Two of those are deliberately not what Immich would do on its own:
 
-**No converted copies of videos.** Immich normally keeps a second, converted copy of every video. For an iPhone MOV that
-copy comes out about as large as the original, because of the audio format, so your disk fills twice as fast for no
-benefit: iPhones and Macs play the original as it is. The catch is that a browser on some other device may refuse HEVC
+**No converted copies of videos.** When some browsers could not play a video, Immich normally keeps a second, converted
+copy of it. Many iPhone videos count as such, because of their audio format, and the copy comes out about as large as the
+original, for no benefit: iPhones and Macs play the original as it is. The catch is that a browser on some other device may refuse HEVC
 video. If you hit that, `set video-copies on` puts Immich's behaviour back.
 
 **Photo folders are read every hour** instead of once a day, so a photo you drop in a folder shows up the same afternoon.
@@ -213,7 +213,7 @@ By hand, on macOS 27 with an M6 and Immich 4.0.1: 1,400 photos and videos, previ
 content, faces, text in pictures, files changed from outside, a disk pulled out during a scan, the server and the database
 crashing, backup and restore, uploads moved to another disk and to a disk that then disappeared, a new admin password, an
 update, an install that was cut off, and uninstall followed by a fresh install on the old data. Immich's own end-to-end
-test suite for the server and the command line: 438 of 447 pass, 6 fail and 3 are skipped by Immich itself. Four of the
+test suite for the server and the command line, run on the first version of this project: 438 of 447 pass, 6 fail and 3 are skipped by Immich itself. Four of the
 six expect the Docker image's `/data` path and two expect a different sort order. Memory sits around 1 GB when idle.
 
 Not tested:

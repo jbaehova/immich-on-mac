@@ -91,7 +91,8 @@ check_photos() {
 check_space() {
   local folder
   c_head c_space
-  for folder in "$root" $(sed '/^$/d' "$root/upload-folder" 2>/dev/null); do
+  while IFS= read -r folder; do
+    [ -n "$folder" ] || continue
     if [ ! -d "$folder" ]; then
       c_warn "$folder  $(t c_photos_bad)"
     elif disk_low "$folder"; then
@@ -99,7 +100,8 @@ check_space() {
     else
       c_ok "$folder  $(t c_space_line "$(disk_free "$folder")" "$(disk_total "$folder")")"
     fi
-  done
+  done <<<"$root
+$(cat "$root/upload-folder" 2>/dev/null || true)"
 }
 
 check_version() {

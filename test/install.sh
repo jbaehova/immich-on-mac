@@ -31,6 +31,12 @@ clean_up() {
 }
 trap clean_up EXIT
 
+step "a folder that is not there stops the install before anything is made"
+for option in --photos --uploads; do
+  "$immich" install --dir "$dir" --port "$port" --yes "$option" "$dir-not-there" && fail "$option took a folder that is not there"
+  [ -e "$dir" ] && fail "$option with a wrong folder made $dir"
+done
+
 step "install into $dir on port $port"
 "$immich" install --dir "$dir" --photos "$photos" --port "$port" --yes
 

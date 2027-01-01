@@ -134,8 +134,8 @@ m_set_start='When Immich starts.
     change  immich-on-mac set start boot    as soon as the Mac is on (asks for the admin password)
             immich-on-mac set start login   when you log in
     With FileVault on, even boot waits: the disk stays locked until somebody logs in.'
-m_set_video_copies='Whether Immich keeps a converted copy of every video. The Immich default is "yes", but this
-install says "no". An iPhone MOV gets a copy about as large as the original and fills the disk, and
+m_set_video_copies='Whether Immich keeps a converted copy of a video that some browsers cannot play. The Immich default is
+"yes", but this install says "no". An iPhone MOV gets a copy about as large as the original and fills the disk, and
 iPhones and Macs play the original as it is. A browser on another device may not show HEVC video.
     file    IMMICH_CONFIG_FFMPEG_TRANSCODE in config.env
     change  immich-on-mac set video-copies off   no copies

@@ -80,8 +80,16 @@ while [ $# -gt 0 ]; do
   esac
   case "$1" in
   --dir) root="$(clean_dir "$2")" && options=$((options + 1)) && shift ;;
-  --photos) photos="$photos$(real_dir "$2")"$'\n' && options=$((options + 1)) && shift ;;
-  --uploads) uploads="$(real_dir "$2")" && options=$((options + 1)) && shift ;;
+  --photos)
+    folder="$(real_dir "$2")" || exit 1 # an error in an && list does not stop the script by itself
+    photos="$photos$folder"$'\n' options=$((options + 1))
+    shift
+    ;;
+  --uploads)
+    uploads="$(real_dir "$2")" || exit 1
+    options=$((options + 1))
+    shift
+    ;;
   --port) port="$2" && options=$((options + 1)) && shift ;;
   --lan) host=0.0.0.0 options=$((options + 1)) ;;
   --boot) boot=1 options=$((options + 1)) ;;
@@ -345,6 +353,12 @@ use() {
   ln -sfn "versions/$1" "$root/current"
 }
 
+# The list of installs, so that the other commands find this one without --dir
+remember() {
+  mkdir -p "$state"
+  grep -qxF "$root" "$state/installs" 2>/dev/null || echo "$root" >>"$state/installs"
+}
+
 # immich-on-mac in a folder of PATH, so that it can be typed anywhere
 link_command() {
   local link="$HOMEBREW_PREFIX/bin/immich-on-mac"
@@ -377,8 +391,7 @@ install_all() {
   if [ "$account" != "$(id -un)" ]; then
     sudo -u "$account" test -x "$root/lib" || die cannot_open "$account" "$root"
   fi
-  mkdir -p "$state"
-  grep -qxF "$root" "$state/installs" 2>/dev/null || echo "$root" >>"$state/installs"
+  remember
 
   build "$version"
   [ -n "$old_data" ] || make_data
@@ -459,6 +472,8 @@ update() {
   [ -e "$root/current" ] || die not_installed
   loaded postgres || die update_need_run
   pull
+  remember
+  link_command
   version="$(cat "$repo/IMMICH_VERSION")"
   old="$(basename "$(readlink "$root/current")")"
   if [ "$version" = "$old" ]; then
