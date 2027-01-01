@@ -15,6 +15,7 @@ set -a
 set +a
 # shellcheck source=/dev/null
 . "$root/secrets.env"
+# shellcheck disable=SC2153  # IMMICH_PORT and IMMICH_HOST come from config.env, a few lines up
 db_port=$((IMMICH_PORT + 1)) valkey_port=$((IMMICH_PORT + 2)) ml_port=$((IMMICH_PORT + 3))
 health_port="" # only for the server: after the restore of a database, Immich tests itself on this port
 brew=/opt/homebrew
@@ -23,6 +24,7 @@ data="$root/data"
 pg="$brew/opt/postgresql@19/bin"
 export LC_ALL=en_US.UTF-8 PATH="$app/node/bin:$app/ffmpeg:$app/ml/.venv/bin:$pg:$brew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
+# shellcheck disable=SC2001  # two characters to escape, one sed is clearer than two replacements
 quoted() { printf '"%s"' "$(sed 's/[\\"]/\\&/g' <<<"$1")"; }
 
 # cage <part> <its folder in data/> <command>...
