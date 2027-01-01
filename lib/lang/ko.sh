@@ -258,3 +258,4 @@ m_ask_port_taken='포트 2283을 이미 다른 프로그램이 써서 %s 번을 
 m_build_get_failed='Immich %s 을 받지 못했습니다. 위를 보세요'
 m_bootstrap_failed='macOS가 서비스를 받아들이지 않았습니다: %s. 로그인 세션이 없는 곳이라면 --boot 로 설치해 보세요'
 m_user_needs_boot='--user 는 --boot 와 함께 써야 합니다'
+m_build_retry='받기가 막혔습니다. %s초 뒤에 다시 해 봅니다'

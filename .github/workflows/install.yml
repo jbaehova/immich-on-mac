@@ -41,6 +41,8 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
+      # One at a time: two runners pulling the same 1.5 GB image at once get refused by ghcr.io.
+      max-parallel: 1
       matrix:
         immich: ${{ fromJSON(needs.which.outputs.versions) }}
     steps:

@@ -245,13 +245,24 @@ build() {
   mkdir -p "$new/ffmpeg" "$new/node" "$root/cache"
 
   say step_server "$version"
-  mkdir "$new/image"
   # The progress of crane and git only gets in the way; it is kept and shown when something goes wrong.
-  if ! crane export --platform linux/arm64 "ghcr.io/immich-app/immich-server:v$version" - 2>"$new/get.log" |
-    tar -xf - -C "$new/image" usr/src/app/server build; then
-    cat "$new/get.log" >&2
-    die build_get_failed "$version"
-  fi
+  # The place the image comes from refuses a download now and then, so this is tried a few times.
+  local try wait
+  for try in 1 2 3; do
+    rm -rf "${new:?}/image"
+    mkdir "$new/image"
+    if crane export --platform linux/arm64 "ghcr.io/immich-app/immich-server:v$version" - 2>>"$new/get.log" |
+      tar -xf - -C "$new/image" usr/src/app/server build; then
+      break
+    fi
+    if [ "$try" = 3 ]; then
+      cat "$new/get.log" >&2
+      die build_get_failed "$version"
+    fi
+    wait=$((try * 30))
+    line build_retry "$wait"
+    sleep "$wait"
+  done
   mv "$new/image/usr/src/app/server" "$new/image/build" "$new/"
 
   say step_linux
