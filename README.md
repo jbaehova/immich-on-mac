@@ -1,110 +1,213 @@
 # immich-on-mac
 
-Runs [Immich](https://immich.app) directly on a Mac with Apple silicon. No Docker, no virtual machine.
+맥미니를 사진 NAS로 쓰고 싶은 사람을 위한 [Immich](https://immich.app) 설치 도구입니다. 도커도, 가상 머신도 쓰지 않고
+애플 실리콘 맥에서 Immich을 그대로 돌립니다.
 
-The phone apps are the official ones from the App Store and Google Play. They connect to this server as to any other.
+폰 앱은 App Store와 Google Play의 공식 Immich 앱을 그대로 씁니다. 다른 서버에 연결하듯 연결하면 됩니다.
 
-**This is not an official Immich project.** Immich supports Docker on Linux only. Do not send problems from here to Immich.
+**이것은 Immich 공식 프로젝트가 아닙니다.** Immich은 리눅스의 도커만 지원합니다. 여기서 생긴 문제를 Immich에 신고하지 마세요.
 
-## What you need
+[English](README.en.md)
 
-- A Mac with Apple silicon (M1 or later) and a recent macOS. Tested only on macOS 27.3 with an M6.
+## 필요한 것
+
+- 애플 실리콘 맥 (M1 이상)과 요즘 macOS
 - [Homebrew](https://brew.sh)
-- About 5 GB for the programs, and room for thumbnails and converted videos
+- 프로그램에 약 6GB, 그리고 미리보기가 쌓일 공간
 
-## Install
+## 설치
 
 ```sh
 git clone https://github.com/jbaehova/immich-on-mac.git
 cd immich-on-mac
-bin/immich-on-mac install --photos ~/Pictures/family
+bin/immich-on-mac install
 ```
 
-It takes 5 to 10 minutes. Then open http://127.0.0.1:2283 and make the first account.
+몇 가지를 묻습니다. 그냥 Enter만 눌러도 기본값으로 깔립니다.
 
-| Option | What it does |
+1. **설치 위치** (기본: `~/immich-on-mac-data`). 프로그램, 데이터베이스, 미리보기가 들어갑니다. 내장 디스크를 권합니다.
+2. **이미 있는 사진 폴더** (기본: 없음). Immich이 읽기만 하고 절대 바꾸지 않습니다. Finder에서 폴더를 터미널에 끌어다 놓아도 됩니다.
+3. **올린 사진을 둘 곳** (기본: 설치 폴더 안). 외장 디스크에 두려면 그 폴더를 넣으세요.
+4. **집 안의 다른 기기에서도 쓸지** (기본: 예). 폰 앱을 쓰려면 예.
+5. **로그인 전에도 켤지** (기본: 아니오). 예로 하면 관리자 비밀번호를 한 번 묻습니다.
+
+마지막에 요약을 보여 주고 한 번 더 물어봅니다. 설치는 5분에서 10분쯤 걸립니다.
+
+끝나면 주소와 다음에 할 일을 알려 줍니다. 맥 언어에 한국어가 들어 있으면 한국어로 말합니다.
+영어로 보려면 `IMMICH_ON_MAC_LANG=en` 을 앞에 붙이세요.
+
+설치가 끝나면 어느 폴더에서나 `immich-on-mac` 이라고 치면 됩니다. 설치 폴더도 기억하므로 `--dir` 을 쓸 필요가 없습니다.
+
+옵션을 주어 묻지 않고 깔 때는 기본값이 조금 다릅니다. 집 안의 다른 기기에서 쓰려면 `--lan` 을 붙이세요.
+
+## 폰 연결
+
+1. 웹 주소를 열고 첫 계정을 만드세요. 그 전에는 페이지를 여는 누구나 관리자가 될 수 있으니 바로 만드는 게 좋습니다.
+2. 폰에 Immich 앱을 깔고, 서버 주소에 `http://맥의주소:2283` 을 넣으세요. 주소는 `immich-on-mac check` 가 알려 줍니다.
+3. 자동 백업을 켜면 폰 사진이 올라옵니다.
+
+집 안의 다른 기기에서 안 열리면 `immich-on-mac set network home` 으로 바꾸세요.
+
+## 이미 있는 사진 보이기
+
+이미 맥이나 외장 디스크에 있는 사진은 **외부 라이브러리**로 넣습니다. Immich은 그 파일을 읽기만 하고 고치거나 지우지 않습니다.
+
+```sh
+immich-on-mac add-photos ~/Pictures/가족사진
+```
+
+그 다음 웹에서 **관리 > 외부 라이브러리 > 새 라이브러리** 를 만들고, **가져올 경로**에 같은 폴더를 넣은 다음 **스캔**을 누르세요.
+
+**감시(watch)는 끄세요.** 켜면 디스크를 뽑았을 때 그 안의 사진이 휴지통으로 갈 수 있습니다. 대신 한 시간마다 저절로 다시 훑습니다.
+
+## 기본값과 바꾸는 법
+
+```sh
+immich-on-mac settings
+```
+
+설정마다 지금 값, 기본값, 뜻 한 줄, 어느 파일에 있는지, 바꾸는 명령을 보여 줍니다.
+
+| 설정 | 이 도구의 기본값 | Immich 자체 기본값 | 바꾸기 |
+| --- | --- | --- | --- |
+| `port` | 2283 | 같음 | `set port 2383` |
+| `network` | 이 맥만 | 같음 | `set network home` / `set network mac` |
+| `start` | 내가 로그인할 때 | 같음 | `set start boot` / `set start login` |
+| `video-copies` | 안 만듦 | 필요할 때 만듦 | `set video-copies on` / `off` / `all` |
+| `scan` | 한 시간마다 | 하루 한 번 | `set scan daily` / `hourly` / `"*/10 * * * *"` |
+| `photos` | 없음 | 해당 없음 | `add-photos <폴더>` / `remove-photos <폴더>` |
+| `uploads` | 설치 폴더 안 | 해당 없음 | `move-uploads <폴더>` |
+
+`set` 으로 바꾸면 Immich이 저절로 다시 켜집니다.
+
+**Immich 기본값과 다르게 둔 두 가지**
+
+- **영상 사본을 만들지 않습니다.** Immich은 원래 영상마다 변환한 사본을 만들어 둡니다. 아이폰 MOV는 소리 형식 때문에 원본과
+  거의 같은 크기의 사본이 생겨서 디스크를 빠르게 채웁니다. 아이폰과 맥은 원본을 그대로 재생하므로 대부분 문제가 없습니다.
+  다만 다른 기기의 브라우저에서는 HEVC 영상이 안 보일 수 있습니다. 그럴 때는 `set video-copies on` 으로 되돌리세요.
+- **사진 폴더를 한 시간마다 훑습니다.** Immich 기본값은 하루 한 번입니다.
+
+이 두 가지는 `config.env` 에 `IMMICH_CONFIG_` 로 시작하는 공식 환경 변수로 들어 있습니다. 그래서 웹 화면에서는 변수 이름과 함께
+**잠긴 것**으로 보입니다. 웹에서 바꾸고 싶으면 `config.env` 에서 그 줄을 지우고 `immich-on-mac stop` 다음 `immich-on-mac start` 를 하세요.
+Immich의 다른 설정도 같은 방법으로 미리 정할 수 있습니다. 이름은 Immich 공식 문서의 environment-variables 에 있습니다.
+
+## 맥을 NAS로 쓸 때 확인할 것
+
+```sh
+immich-on-mac check
+```
+
+읽기만 하고 아무것도 바꾸지 않습니다. 고치는 명령은 보여 주기만 합니다.
+
+- 부품 네 개가 도는지, 웹 페이지가 답하는지
+- **잠자기**. 맥이 잠들면 폰에서 접속할 수 없습니다 (`sudo pmset -a sleep 0`)
+- **정전 뒤 자동 켜짐** (`sudo pmset -a autorestart 1`)
+- **FileVault**. 켜져 있으면 재부팅 뒤 누군가 로그인할 때까지 디스크가 잠겨 있어서 Immich이 켜지지 않습니다
+- 사진 폴더를 실제로 읽을 수 있는지, 마지막 훑기가 멈추지는 않았는지
+- 남은 디스크 공간, 새 버전, 폰에 넣을 주소
+
+## 집 밖에서 쓰기
+
+**인터넷에 그냥 열지 마세요.** Immich 4.0.1 코드에서 비밀번호를 계속 틀리는 것을 막는 기능을 찾지 못했습니다.
+도메인과 HTTPS로 열어 두면 누군가 비밀번호를 끝없이 넣어 볼 수 있습니다.
+
+[Tailscale](https://tailscale.com) 같은 VPN을 권합니다. 맥과 폰에 깔고 로그인만 하면, 집 밖에서도 집 안에 있는 것처럼 연결됩니다.
+공유기 설정도, 인증서도 필요 없습니다.
+
+꼭 도메인으로 열어야 한다면 앞에 Caddy 같은 것을 두고 HTTPS를 붙이되, 위의 위험을 알고 하세요. 이 도구는 그 부분을 돕지 않습니다.
+
+## 알아둘 점
+
+- **파일을 옮기거나 이름을 바꾸면** Immich에게는 새 사진입니다. 앨범과 즐겨찾기에서 빠집니다. 폴더를 먼저 정리하고, 앨범은 그 뒤에 만드세요.
+- **`photos` 폴더의 사진을 앱에서 지워도** 원본 파일은 남고, 다음 훑기 때 다시 나타납니다.
+- **폰 앱이 업데이트를 요구하면 서버도 올리세요.** 앱과 서버는 마지막 자리만 다를 수 있습니다. 새 Immich 버전은 이 저장소가
+  그 버전을 가리킨 뒤에야 쓸 수 있습니다.
+- 서버는 인터넷에 나가지 못하게 막혀 있어서 새 버전을 스스로 알려 주지 않습니다. `immich-on-mac check` 가 알려 줍니다.
+- **올린 사진을 외장 디스크에 두면** 그 디스크가 없을 때 Immich이 켜지지 않습니다. Immich이 보여 주는 남은 공간은 설치 폴더 쪽입니다.
+- **모델**은 Immich의 기본 모델을 씁니다. 설정에서 다른 모델을 고르면 동작하지 않습니다. 기계 학습 부품이 인터넷에 나가지 못해서
+  모델을 받을 수 없기 때문입니다.
+- **업데이트 전에** 데이터베이스 사본이 설치 폴더의 `backups` 에 저장됩니다. 옛 버전으로 되돌리는 명령은 없습니다.
+- FUTO Backups는 도커 이미지에만 있는 프로그램이 필요해서 쓸 수 없습니다.
+- 영상 변환은 그래픽 하드웨어가 아니라 프로세서가 합니다.
+
+## 명령어
+
+| 명령 | 하는 일 |
 | --- | --- |
-| `--photos FOLDER` | A folder with photos that you have already. Immich reads it and never changes it. Can be given more than once |
-| `--uploads FOLDER` | Where uploaded photos go, for example on another disk. Default: in the `--dir` folder. Previews and the database always stay in `--dir`, so keep that on a fast disk |
-| `--dir FOLDER` | Where everything goes, a new or empty folder. Default: `~/immich-on-mac-data` |
-| `--port N` | Port of the web page. Default: 2283. The next three ports are used too |
-| `--lan` | Let other devices, such as your phone, reach it. Default: only this Mac |
-| `--boot` | Start with the Mac, before anybody logs in. Asks for the admin password. Default: start when you log in |
-| `--user NAME` | With `--boot`: run it under another account. That account must be able to open the `--dir` folder, so take one outside of your home |
+| `install` | 설치하고 켠다. 옵션 없이 치면 몇 가지를 묻는다 |
+| `settings` | 설정마다 지금 값, 기본값, 뜻, 바꾸는 법 |
+| `set <이름> <값>` | 설정을 바꾸고 다시 켠다 |
+| `add-photos <폴더>`, `remove-photos <폴더>` | 읽기만 할 사진 폴더를 더하고 뺀다 |
+| `check` | NAS로 쓸 때 놓치기 쉬운 것을 살펴본다 |
+| `status`, `stop`, `start` | 상태를 보고, 멈추고, 켠다 |
+| `update` | 저장소를 최신으로 받고 Immich을 그 버전으로 올린다 |
+| `move-uploads <폴더>` | 올린 사진을 다른 폴더나 디스크로 옮긴다 |
+| `admin <명령>` | [immich-admin](https://docs.immich.app/administration/server-commands) 명령. 예: `admin reset-admin-password` |
+| `uninstall` | 프로그램을 지운다. 사진과 데이터베이스는 남는다. `--delete-data` 를 붙이면 같이 지운다 |
 
-To show the photos of a `--photos` folder, add the folder in Immich too: Administration, External Libraries. Set the scan there to every
-hour or so, and new files show up by themselves. Leave "watch" off: with it, a disk that you unplug can still send its photos to the trash.
+묻지 않고 한 번에 깔려면 옵션을 주면 됩니다: `--dir`, `--photos`, `--uploads`, `--port`, `--lan`, `--boot`, `--user`, `--yes`.
+`immich-on-mac` 만 치면 전체 목록이 나옵니다.
 
-Other commands:
+## 업데이트
 
-| Command | What it does |
-| --- | --- |
-| `status`, `stop`, `start` | Show, stop and start the services |
-| `update` | Go to the Immich version that this repository names |
-| `move-uploads --uploads FOLDER` | Move the uploaded photos to another folder or disk. Immich is off as long as it takes. The old copy is deleted only when the new one is the same |
-| `admin reset-admin-password` | Set a new password for the administrator. `admin` runs the other commands of [immich-admin](https://docs.immich.app/administration/server-commands) too |
-| `uninstall` | Remove the programs. Photos and the database stay, unless you add `--delete-data` |
+```sh
+immich-on-mac update
+```
 
-The port and the photo folders are in `config.env` and `photo-folders` in the
-`--dir` folder. After a change, use `stop` and `start`.
+저장소를 최신으로 받고, 새 Immich 버전이 있으면 그 버전을 만들어서 바꿔 끼웁니다. 바꾸기 전에 데이터베이스 사본을 남깁니다.
+같은 버전이면 프로그램 파일만 새로 고칩니다.
 
-To reach it from outside of your home, put a server with HTTPS in front, for example Caddy, or use a VPN. This project does not do that.
+## 구조와 안전
 
-## How it works
+서버는 공식 Immich 이미지의 파일을 그대로 씁니다. macOS에 맞지 않는 부분만 고치고, 고친 내용은 전부
+[lib/patch.mjs](lib/patch.mjs) 에 있습니다.
 
-The server is the one from the official Immich image, file for file. Only what does not fit macOS is changed, and you can read all of it in
-[lib/patch.mjs](lib/patch.mjs):
+- **라이브러리 훑기.** Immich 4는 macOS에서 하위 폴더를 읽지 못하고, 그 안의 사진을 휴지통으로 보냅니다
+  ([walkrs#104](https://github.com/immich-app/walkrs/issues/104)). 여기서는 읽습니다.
+- **연결되지 않았거나 중간에 빠진 디스크, 읽을 수 없는 폴더**를 만나면 훑기를 멈춥니다. 원래 코드는 그 사진들을 지워진 것으로 봅니다.
+- **파일 이름.** macOS는 한글과 악센트를 낱자로 나눠 저장할 때가 많습니다. 여기서는 검색이 됩니다.
+- **데이터베이스 백업**은 Homebrew의 PostgreSQL 프로그램을 씁니다.
+- **기계 학습**은 뉴럴 엔진에서 돕니다.
 
-- **Library scan.** Immich 4 cannot read subfolders on macOS and moves the photos in them to its trash
-  ([walkrs#104](https://github.com/immich-app/walkrs/issues/104)). Here the scan reads them.
-- **A disk that is not connected or goes away during a scan, or a folder that cannot be read,** stops the scan. The original takes the
-  photos for deleted.
-- **File names.** macOS often stores Korean and accents as separate letters. Search finds them here.
-- **Database backup** uses the PostgreSQL programs of Homebrew.
-- **Machine learning** runs on the Neural Engine.
+Immich 업데이트를 쉽게 따라가려고 고치는 곳은 최소로 둡니다. 새 Immich 버전에서 위 자리의 코드가 바뀌면 설치가 멈추고,
+지금 도는 버전은 그대로 남습니다.
 
-The image library of Immich is built on your Mac from its source. Node.js and ffmpeg are the builds that Immich names in its own lock file.
-PostgreSQL, Valkey and the rest come from Homebrew.
+이미지 라이브러리는 Immich 소스에서 여러분의 맥이 직접 빌드합니다. Node.js와 ffmpeg은 Immich이 자기 잠금 파일에 적어 둔 빌드를
+그대로 받습니다. PostgreSQL, Valkey 등은 Homebrew에서 옵니다.
 
-All parts run in the sandbox of macOS. They connect only to each other: not to the internet, not to your home network, not to other programs
-on this Mac. They cannot read the files in your home folder and on other disks, except the photo folders that you give. Each part writes
-only in its own folder.
+네 부품은 모두 macOS 샌드박스 안에서 돕니다. 서로에게만 연결하고 인터넷, 집 네트워크, 이 맥의 다른 프로그램에는 연결하지 못합니다.
+집 폴더와 다른 디스크의 파일도 읽지 못합니다. 여러분이 알려 준 사진 폴더만 예외입니다. 각 부품은 자기 폴더에만 씁니다.
 
-## Good to know
+## 시험한 것
 
-- **A file that you move or rename** in a `--photos` folder is a new photo for Immich. It loses its albums and its favorite mark. Put files
-  in order first, then make albums.
-- **Deleting a photo of a `--photos` folder in the app** does not delete the file. The photo comes back with the next scan.
-- **Update the server when the app asks for it.** The app and the server must have the same version, but for the last number. A new Immich
-  version works here only after this repository names it.
-- The server has no internet, so it does not tell you about new versions.
-- **Uploads on another disk.** When that disk is not connected, Immich does not start, and it takes no new photos. The free space that
-  Immich shows is the one of the `--dir` disk.
-- **Models.** The search, the faces and the text in pictures use the standard models of Immich. Another model that you choose in the settings
-  does not work, because the machine learning has no internet to get it.
-- **Before an update** a copy of the database goes to `backups` in the `--dir` folder. There is no command to go back to the old version.
-- FUTO Backups does not work, because it needs a program that is only in the Docker image.
-- Videos are converted by the processor, not by the video hardware.
+macOS 27.3, M6, Immich 4.0.1에서:
 
-## Tests
+- **Immich 공식 종단 시험** (서버와 명령줄) 447개 중 438개 통과, 6개 실패, 3개는 Immich이 건너뜀. 실패한 6개 중 4개는 도커 이미지의
+  `/data` 경로를 기대하고, 2개는 목록에서 "St." 와 "State" 의 순서를 기대합니다. 이 숫자는 코드 검토로 고치기 전 버전에서 잰 값입니다.
+- **손으로**: HEIC, JPG, MOV가 섞인 사진과 영상 1,400개, 미리보기, 영상 중간 건너뛰기, 업로드, 한국어 내용 검색, 얼굴, 사진 속 글자,
+  밖에서 바뀐 파일, 훑는 중에 뽑은 디스크, 서버와 데이터베이스가 죽었을 때, 백업과 복원, 올린 사진을 다른 디스크로 옮기기,
+  꽉 찬 디스크와 빠진 디스크로 옮기기, 관리자 비밀번호 바꾸기, 4.0.0에서 4.0.1로 업데이트, 중간에 끊긴 설치, 지우고 옛 데이터로 다시 설치.
+- **묻고 답하는 설치**를 빈 폴더에 처음부터. 한국어 하위 폴더와 한국어 파일 이름이 외부 라이브러리에서 보이는 것,
+  `set` 으로 바꾼 값이 Immich에 실제로 적용되고 웹 화면에서 잠긴 것으로 보이는 것, 포트 바꾸기, 같은 버전으로 업데이트, 지우기.
+- **`set start boot` 와 `set start login` 을 왕복으로.** 부팅 때 켜지는 모드에서 네 부품이 다 돌고, 그 상태로 홈 폴더와
+  `~/Pictures` 안의 사진을 읽는 것까지 확인했습니다. macOS가 그 두 곳은 막지 않았습니다. 재부팅은 해 보지 않았습니다.
+- 메모리: 놀고 있을 때 약 1GB.
 
-Immich 4.0.1 on macOS 27.3, M6:
+**아직 확인하지 못한 것**
 
-- The end-to-end tests of Immich for the server and the command line: 438 pass, 6 fail, 3 are skipped by Immich. Of the 6, 4 expect the
-  path `/data` of the Docker image, and 2 expect another order of "St." and "State" in a list.
-- By hand: 1,400 photos and videos from a folder with HEIC, JPG and MOV, previews, jumping in videos, upload, search by content in Korean,
-  faces, text in pictures, files changed from outside, a disk that is pulled out during a scan, a crash of the server and of the database,
-  backup and restore, uploads that move to another disk, to a full disk and to a disk that goes away, a new admin password, the update from 4.0.0 to 4.0.1, an install that was cut off, uninstall and install again with the old data.
-- Memory: about 1 GB when idle.
+- **외장 디스크와 부팅 때 켜기.** `start boot` 로 돌린 프로그램이 USB 외장 디스크를 읽을 때 macOS가 막는 것을 다른 프로그램에서
+  보았습니다. 어떤 프로그램에 전체 디스크 접근 권한을 줘야 하는지 아직 모릅니다. 홈 폴더는 막히지 않는 것을 확인했지만
+  `/Volumes` 의 외장 디스크는 아직 확인하지 못했습니다. 사진을 외장 디스크에 두고 부팅 때 켜려는 분은 웹에서 스캔을 한 번
+  눌러 보고 사진이 들어오는지 확인하세요. 안 되면 `set start login` 으로 되돌리면 됩니다.
+- 재부팅 뒤에 `start boot` 가 실제로 올라오는지
+- 실제 폰의 공식 앱
+- 다른 맥 (GitHub Actions가 깨끗한 macOS에서 설치를 시험합니다)
+- 사진 수만 장
 
-`--boot` with `--user` runs on one Mac, but was not tested with a restart of the Mac yet.
+## 감사
 
-Not tested: the phone apps on a real phone, other Macs, tens of thousands of photos.
+[immich-apple-silicon](https://github.com/epheterson/immich-apple-silicon)이 라이브러리 훑기 문제를 먼저 찾았고 이미지 라이브러리를
+빌드하는 방법을 보여 주었습니다. 서버는 도커로 두고 무거운 일만 맥에 맡기고 싶다면 그쪽이 더 낫습니다.
+[immich-native](https://github.com/arter97/immich-native)는 리눅스에서 이 프로젝트와 같은 일을 합니다.
 
-## Thanks
-
-[immich-apple-silicon](https://github.com/epheterson/immich-apple-silicon) found the library scan problem first and showed how to build the
-image library. It is the better choice if you want Docker for the server and the Mac for the heavy work.
-[immich-native](https://github.com/arter97/immich-native) does the same as this project for Linux.
-
-License: AGPL-3.0, like Immich.
+라이선스: Immich과 같은 AGPL-3.0.
