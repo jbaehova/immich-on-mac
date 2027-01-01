@@ -25,6 +25,7 @@ It takes 5 to 10 minutes. Then open http://127.0.0.1:2283 and make the first acc
 | Option | What it does |
 | --- | --- |
 | `--photos FOLDER` | A folder with photos that you have already. Immich reads it and never changes it. Can be given more than once |
+| `--uploads FOLDER` | Where uploaded photos go, for example on another disk. Default: in the `--dir` folder. Previews and the database always stay in `--dir`, so keep that on a fast disk |
 | `--dir FOLDER` | Where everything goes, a new or empty folder. Default: `~/immich-on-mac-data` |
 | `--port N` | Port of the web page. Default: 2283. The next three ports are used too |
 | `--lan` | Let other devices, such as your phone, reach it. Default: only this Mac |
@@ -34,7 +35,17 @@ It takes 5 to 10 minutes. Then open http://127.0.0.1:2283 and make the first acc
 To show the photos of a `--photos` folder, add the folder in Immich too: Administration, External Libraries. Set the scan there to every
 hour or so, and new files show up by themselves. Leave "watch" off: with it, a disk that you unplug can still send its photos to the trash.
 
-Other commands: `update`, `status`, `stop`, `start`, `uninstall`. The port and the photo folders are in `config.env` and `photo-folders` in the
+Other commands:
+
+| Command | What it does |
+| --- | --- |
+| `status`, `stop`, `start` | Show, stop and start the services |
+| `update` | Go to the Immich version that this repository names |
+| `move-uploads --uploads FOLDER` | Move the uploaded photos to another folder or disk. Immich is off as long as it takes. The old copy is deleted only when the new one is the same |
+| `admin reset-admin-password` | Set a new password for the administrator. `admin` runs the other commands of [immich-admin](https://docs.immich.app/administration/server-commands) too |
+| `uninstall` | Remove the programs. Photos and the database stay, unless you add `--delete-data` |
+
+The port and the photo folders are in `config.env` and `photo-folders` in the
 `--dir` folder. After a change, use `stop` and `start`.
 
 To reach it from outside of your home, put a server with HTTPS in front, for example Caddy, or use a VPN. This project does not do that.
@@ -67,6 +78,8 @@ only in its own folder.
 - **Update the server when the app asks for it.** The app and the server must have the same version, but for the last number. A new Immich
   version works here only after this repository names it.
 - The server has no internet, so it does not tell you about new versions.
+- **Uploads on another disk.** When that disk is not connected, Immich does not start, and it takes no new photos. The free space that
+  Immich shows is the one of the `--dir` disk.
 - **Models.** The search, the faces and the text in pictures use the standard models of Immich. Another model that you choose in the settings
   does not work, because the machine learning has no internet to get it.
 - **Before an update** a copy of the database goes to `backups` in the `--dir` folder. There is no command to go back to the old version.
@@ -81,7 +94,7 @@ Immich 4.0.1 on macOS 27.3, M6:
   path `/data` of the Docker image, and 2 expect another order of "St." and "State" in a list.
 - By hand: 1,400 photos and videos from a folder with HEIC, JPG and MOV, previews, jumping in videos, upload, search by content in Korean,
   faces, text in pictures, files changed from outside, a disk that is pulled out during a scan, a crash of the server and of the database,
-  backup and restore, the update from 4.0.0 to 4.0.1, an install that was cut off, uninstall and install again with the old data.
+  backup and restore, uploads that move to another disk, to a full disk and to a disk that goes away, a new admin password, the update from 4.0.0 to 4.0.1, an install that was cut off, uninstall and install again with the old data.
 - Memory: about 1 GB when idle.
 
 Not tested: the phone apps on a real phone, `--boot`, other Macs, tens of thousands of photos.

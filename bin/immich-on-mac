@@ -14,11 +14,17 @@ usage: immich-on-mac <command> [options]
   install     install Immich and start it
                 --dir FOLDER     where everything goes, a new or empty folder (default: ~/immich-on-mac-data)
                 --photos FOLDER  a folder with photos that Immich may read, never change. Can be given more than once
+                --uploads FOLDER where uploaded photos go, for example on another disk (default: in --dir). Previews and the
+                                 database stay in --dir
                 --port N         port of the web page (default: 2283; the next three are used too)
                 --lan            let other devices reach it (default: only this Mac)
                 --boot           start with the Mac, before anybody logs in (asks for the admin password)
                 --user NAME      with --boot: the account that runs it (default: you). It must be able to open --dir
   update      go to the Immich version of this repository ($(cat "$repo/IMMICH_VERSION")). Keeps a copy of the database first
+  move-uploads --uploads FOLDER
+              move the uploaded photos to another folder or disk. Immich is off as long as it takes
+  admin COMMAND
+              run a command of immich-admin, for example: admin reset-admin-password
   status      show what runs
   stop, start
   uninstall   remove the programs. Uploaded photos and the database stay, and install finds them again, unless you add --delete-data
@@ -35,10 +41,10 @@ die() {
 
 command="${1:-}"
 [ $# -gt 0 ] && shift
-root="$HOME/immich-on-mac-data" photos="" port=2283 host=127.0.0.1 boot="" account="" delete_data=""
+root="$HOME/immich-on-mac-data" photos="" port=2283 host=127.0.0.1 boot="" account="" delete_data="" uploads="" words=""
 while [ $# -gt 0 ]; do
   case "$1" in
-  --dir | --photos | --port | --user) [ $# -ge 2 ] || die "$1 needs a value" ;;
+  --dir | --photos | --uploads | --port | --user) [ $# -ge 2 ] || die "$1 needs a value" ;;
   esac
   case "$1" in
   --dir) root="$2" && shift ;;
@@ -46,12 +52,19 @@ while [ $# -gt 0 ]; do
     photos="$photos$(cd "$2" && pwd -P)"$'\n' || die "there is no folder $2"
     shift
     ;;
+  --uploads)
+    uploads="$(cd "$2" && pwd -P)" || die "there is no folder $2"
+    shift
+    ;;
   --port) port="$2" && shift ;;
   --lan) host=0.0.0.0 ;;
   --boot) boot=1 ;;
   --user) account="$2" && shift ;;
   --delete-data) delete_data=1 ;;
-  *) die "unknown option $1" ;;
+  *)
+    { [ "$command" = admin ] && [ "${1#-}" = "$1" ]; } || die "unknown option $1"
+    words="$words $1"
+    ;;
   esac
   shift
 done
@@ -88,7 +101,10 @@ stop() {
 }
 
 start() {
-  local part file
+  local part file folder
+  while IFS= read -r folder; do
+    [ -d "$folder/upload" ] || die "the folder of the uploaded photos is not there: $folder. Is its disk connected?"
+  done <"$root/upload-folder"
   [ -n "$boot" ] || mkdir -p "$plists"
   for part in $parts; do
     loaded "$part" && continue
@@ -177,6 +193,43 @@ build() {
   touch "$done_folder/complete"
 }
 
+check_uploads() {
+  local name
+  case "$uploads/" in "$root"/*) die "--uploads must be outside of $root" ;; esac
+  for name in upload library; do
+    [ -z "$(ls -A "$uploads/$name" 2>/dev/null)" ] || die "$uploads/$name is not empty"
+  done
+}
+
+# Puts the uploaded photos into the folder of --uploads. The services must be stopped. When it fails, the photos are where they were.
+set_uploads() {
+  local before
+  before="$(cat "$root/upload-folder")"
+  $admin mkdir -p "$uploads/upload" "$uploads/library" || return 1
+  if [ -n "$boot" ]; then sudo chown "$account" "$uploads/upload" "$uploads/library" || return 1; fi
+  echo "$uploads" >>"$root/upload-folder"
+  if service move-uploads "$uploads"; then
+    echo "$uploads" >"$root/upload-folder"
+  else
+    printf '%s' "${before:+$before$'\n'}" >"$root/upload-folder"
+    return 1
+  fi
+}
+
+move_uploads() {
+  [ -n "$uploads" ] || die "give the new folder with --uploads"
+  [ -e "$root/current" ] || die "the programs are not here. Use install first"
+  check_uploads
+  stop
+  say "Moving the uploaded photos to $uploads"
+  if ! set_uploads; then
+    start
+    die "the photos could not be moved, see above. They are where they were"
+  fi
+  start
+  say "Done. New photos go to $uploads too"
+}
+
 # Makes a built version the one that runs. The services must be stopped.
 use() {
   cp "$repo/lib/service.sh" "$root/lib/"
@@ -197,6 +250,7 @@ install_all() {
     die "there is a database in $root/data, but its settings are gone (config.env, secrets.env)"
   fi
   id "$account" >/dev/null 2>&1 || die "there is no account $account"
+  [ -z "$uploads" ] || check_uploads
   for p in "$port" $((port + 1)) $((port + 2)) $((port + 3)); do
     if nc -z 127.0.0.1 "$p" 2>/dev/null; then die "port $p is in use. Take another one with --port"; fi
   done
@@ -216,6 +270,7 @@ install_all() {
     sudo chown -R "$account" "$root/data" "$root/logs" "$root/run" "$root/secrets.env"
   fi
   use "$version"
+  if [ -n "$uploads" ]; then set_uploads || die "cannot use $uploads for the uploaded photos. Immich is installed, use start"; fi
 
   say "Start"
   start
@@ -240,6 +295,7 @@ make_data() {
   echo 'CREATE DATABASE immich;' | LC_ALL=en_US.UTF-8 "$pg/postgres" --single -D "$new" postgres >/dev/null 2>"$root/logs/create.log"
   mv "$new" "$root/data/postgres"
   : >"$root/photo-folders"
+  : >"$root/upload-folder"
   cat >"$root/config.env" <<CONFIG
 # Settings of Immich on this Mac. After a change: immich-on-mac stop, then immich-on-mac start
 # The folders with photos that Immich may read are in the file photo-folders, one in each line.
@@ -284,9 +340,10 @@ uninstall() {
   $admin rm -rf "${root:?}/versions" "${root:?}/cache" "${root:?}/current" "${root:?}/lib"
   if [ -n "$delete_data" ]; then
     $admin rm -rf "${root:?}/data" "${root:?}/logs" "${root:?}/run" "${root:?}/backups" "${root:?}/secrets.env"
-    $admin rm -f "${root:?}/config.env" "${root:?}/photo-folders" "${root:?}/boot" "${mark:?}"
+    if [ -s "$root/upload-folder" ]; then say "These uploaded photos stay: $(cat "$root/upload-folder")"; fi
+    $admin rm -f "${root:?}/config.env" "${root:?}/photo-folders" "${root:?}/upload-folder" "${root:?}/boot" "${mark:?}"
     rmdir "$root" 2>/dev/null || true
-    say "The programs, the database and the uploaded photos are deleted. The folders with your own photos are not touched"
+    say "The programs, the database and everything else in $root are deleted. The folders with your own photos are not touched"
   else
     say "The programs are gone. Uploaded photos and the database are still in $root/data"
   fi
@@ -294,7 +351,7 @@ uninstall() {
 }
 
 case "$command" in
-install | update | uninstall | status | start | stop) ;;
+install | update | uninstall | status | start | stop | move-uploads | admin) ;;
 *) usage && exit 2 ;;
 esac
 [ "$(uname -sm)" = "Darwin arm64" ] || die "this needs a Mac with Apple silicon"
@@ -312,4 +369,12 @@ if [ "$command" = install ] || [ "$command" = update ]; then
     HOMEBREW_NO_INSTALL_UPGRADE=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 brew install -q $missing
   fi
 fi
-if [ "$command" = install ]; then install_all; else "$command"; fi
+case "$command" in
+install) install_all ;;
+move-uploads) move_uploads ;;
+admin)
+  # shellcheck disable=SC2086
+  service admin ${words:-help}
+  ;;
+*) "$command" ;;
+esac
