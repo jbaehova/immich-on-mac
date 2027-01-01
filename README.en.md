@@ -1,5 +1,7 @@
 # immich-on-mac
 
+[![install on a clean Mac](https://github.com/jbaehova/immich-on-mac/actions/workflows/install.yml/badge.svg)](https://github.com/jbaehova/immich-on-mac/actions/workflows/install.yml)
+
 Turns a Mac with Apple silicon into a photo NAS: it runs [Immich](https://immich.app) directly, with no Docker and no
 virtual machine.
 
@@ -11,7 +13,7 @@ The phone apps are the official ones from the App Store and Google Play. They co
 
 ## What you need
 
-- A Mac with Apple silicon (M1 or later) and a recent macOS
+- A Mac with Apple silicon (M1 or later). Tested on macOS 15 and 27
 - [Homebrew](https://brew.sh)
 - About 6 GB for the programs, and room for the previews
 
@@ -207,6 +209,12 @@ On macOS 27.3, M6, with Immich 4.0.1:
   the home folder and in `~/Pictures` could be read: macOS does not block those two. No restart was tried.
 - Memory: about 1 GB when idle.
 
+GitHub Actions runs the whole thing on a **clean macOS 15.8.3 runner with Apple silicon**, in about 9 and a half minutes:
+the install, the four parts, whether the settings reach Immich, an external library with a Korean subfolder, an upload, the
+preview made by the image library built on that Mac, a port change, an update and the uninstall. That is the proof it works
+on a Mac other than the author's. Once a week it also runs with whatever the newest Immich release is then, so a version that
+moved one of the patched places shows up early.
+
 **Not confirmed yet**
 
 - **An external disk with `start boot`.** A program started that way was refused when it read a USB disk, in a test with
@@ -215,7 +223,6 @@ On macOS 27.3, M6, with Immich 4.0.1:
   Scan in the web page once and see whether the photos come in. If they do not, `set start login` puts it back.
 - Whether `start boot` really comes up after a restart
 - The official apps on a real phone
-- Other Macs (GitHub Actions installs it on a clean macOS runner)
 - Tens of thousands of photos
 
 ## Thanks

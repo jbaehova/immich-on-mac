@@ -1,5 +1,7 @@
 # immich-on-mac
 
+[![install on a clean Mac](https://github.com/jbaehova/immich-on-mac/actions/workflows/install.yml/badge.svg)](https://github.com/jbaehova/immich-on-mac/actions/workflows/install.yml)
+
 맥미니를 사진 NAS로 쓰고 싶은 사람을 위한 [Immich](https://immich.app) 설치 도구입니다. 도커도, 가상 머신도 쓰지 않고
 애플 실리콘 맥에서 Immich을 그대로 돌립니다.
 
@@ -11,7 +13,7 @@
 
 ## 필요한 것
 
-- 애플 실리콘 맥 (M1 이상)과 요즘 macOS
+- 애플 실리콘 맥 (M1 이상). macOS 15와 27에서 시험했습니다
 - [Homebrew](https://brew.sh)
 - 프로그램에 약 6GB, 그리고 미리보기가 쌓일 공간
 
@@ -193,6 +195,11 @@ macOS 27.3, M6, Immich 4.0.1에서:
   `~/Pictures` 안의 사진을 읽는 것까지 확인했습니다. macOS가 그 두 곳은 막지 않았습니다. 재부팅은 해 보지 않았습니다.
 - 메모리: 놀고 있을 때 약 1GB.
 
+GitHub Actions가 **깨끗한 macOS 15.8.3 (애플 실리콘) 러너**에서 설치부터 삭제까지 자동으로 돌립니다. 9분 30초쯤 걸립니다.
+설치, 네 부품, 설정이 Immich에 닿는지, 한국어 하위 폴더가 있는 외부 라이브러리, 업로드, 이 맥에서 빌드한 이미지 라이브러리가
+만든 미리보기, 포트 바꾸기, 업데이트, 삭제까지 확인합니다. 이것이 다른 맥에서도 된다는 증거입니다.
+주 1회는 그 때의 최신 Immich 버전으로도 돌려서, 고치는 자리가 바뀐 버전을 미리 알아냅니다.
+
 **아직 확인하지 못한 것**
 
 - **외장 디스크와 부팅 때 켜기.** `start boot` 로 돌린 프로그램이 USB 외장 디스크를 읽을 때 macOS가 막는 것을 다른 프로그램에서
@@ -201,7 +208,6 @@ macOS 27.3, M6, Immich 4.0.1에서:
   눌러 보고 사진이 들어오는지 확인하세요. 안 되면 `set start login` 으로 되돌리면 됩니다.
 - 재부팅 뒤에 `start boot` 가 실제로 올라오는지
 - 실제 폰의 공식 앱
-- 다른 맥 (GitHub Actions가 깨끗한 macOS에서 설치를 시험합니다)
 - 사진 수만 장
 
 ## 감사
