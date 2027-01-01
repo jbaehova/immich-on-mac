@@ -1,0 +1,80 @@
+name: install on a clean Mac
+
+# The only proof that this works on a Mac other than the author's. It installs Immich from nothing on a GitHub
+# macOS runner with Apple silicon, uses it through the API, and removes it again.
+#
+# The weekly run also tries the newest Immich release. When that one fails, a new Immich version has changed one of
+# the few places this project patches, and we know it before anybody updates.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      immich_version:
+        description: "Immich version to try (empty: the one in IMMICH_VERSION)"
+        required: false
+        default: ""
+
+jobs:
+  which:
+    runs-on: ubuntu-latest
+    outputs:
+      versions: ${{ steps.pick.outputs.versions }}
+    steps:
+      - id: pick
+        # A push tests what the repository names. The weekly run and a run by hand test the newest Immich too.
+        run: |
+          if [ "${{ github.event_name }}" = push ]; then
+            echo 'versions=["pinned"]' >>"$GITHUB_OUTPUT"
+          else
+            echo 'versions=["pinned","newest"]' >>"$GITHUB_OUTPUT"
+          fi
+
+  install:
+    needs: which
+    runs-on: macos-15
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        immich: ${{ fromJSON(needs.which.outputs.versions) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: what this Mac is
+        run: |
+          uname -sm
+          sw_vers
+          sysctl -n machdep.cpu.brand_string
+          df -h /
+          launchctl print "gui/$(id -u)" >/dev/null && echo "there is a login session"
+
+      - name: which Immich version
+        run: |
+          asked="${{ github.event.inputs.immich_version }}"
+          if [ -n "$asked" ]; then
+            version="$asked"
+          elif [ "${{ matrix.immich }}" = newest ]; then
+            version="$(curl -fsSL https://api.github.com/repos/immich-app/immich/releases/latest |
+              sed -n 's/.*"tag_name": *"v\{0,1\}\([^"]*\)".*/\1/p' | head -1)"
+            [ -n "$version" ] || {
+              echo "could not read the newest Immich release"
+              exit 1
+            }
+          else
+            version="$(cat IMMICH_VERSION)"
+          fi
+          echo "Immich $version"
+          echo "$version" >IMMICH_VERSION
+
+      - name: install, use and remove
+        run: bash test/install.sh "$RUNNER_TEMP/immich" 2283
+
+      - name: what the logs said
+        if: failure()
+        run: tail -100 "$RUNNER_TEMP"/immich/logs/*.log 2>/dev/null || true
