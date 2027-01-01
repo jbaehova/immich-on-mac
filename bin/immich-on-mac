@@ -190,6 +190,7 @@ build() {
     mv "$done_folder" "$new"
     die "Immich $version could not be put together, see above and $root/cache/models.log. What runs now is not changed"
   fi
+  chmod -R go+rX "$done_folder" "$root/cache" # another account may run it
   touch "$done_folder/complete"
 }
 

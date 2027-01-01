@@ -97,7 +97,9 @@ Immich 4.0.1 on macOS 27.3, M6:
   backup and restore, uploads that move to another disk, to a full disk and to a disk that goes away, a new admin password, the update from 4.0.0 to 4.0.1, an install that was cut off, uninstall and install again with the old data.
 - Memory: about 1 GB when idle.
 
-Not tested: the phone apps on a real phone, `--boot`, other Macs, tens of thousands of photos.
+`--boot` with `--user` runs on one Mac, but was not tested with a restart of the Mac yet.
+
+Not tested: the phone apps on a real phone, other Macs, tens of thousands of photos.
 
 ## Thanks
 
