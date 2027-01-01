@@ -17,7 +17,7 @@ Immich app on your phone at your own Mac.
 - Your phone backs up to your Mac instead of somebody's cloud.
 - The photos you already have stay exactly where they are. Immich reads those folders and never writes to them.
 - The phone apps are the real ones from the App Store and Google Play.
-- It starts again by itself when the Mac restarts, and keeps running with nobody logged in if you want.
+- It can keep running with nobody logged in, so the Mac can sit in a cupboard and nobody has to touch it.
 
 **This is not an official Immich project.** Immich supports Docker on Linux. If something here breaks, it is this
 project's problem, not theirs, so please do not open an issue with them.
@@ -80,7 +80,8 @@ immich-on-mac settings
 ```
 
 That prints every setting with its value now, its default, a line on what it means, which file it lives in, and the
-command that changes it. Nothing is hidden in a config file you have to go find.
+command that changes it. The values themselves sit in `config.env` inside the install folder, if you would rather open
+that in an editor.
 
 | Setting | Default here | What Immich does by itself | Change it with |
 | --- | --- | --- | --- |
